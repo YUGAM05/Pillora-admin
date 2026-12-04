@@ -34,6 +34,7 @@ import {
     TriangleAlert,
     LoaderCircle,
     ArrowUpRight,
+    Megaphone,
 } from "lucide-react";
 import BloodBankAdmin from "@/components/BloodBankAdmin";
 import AddHospitalForm from "@/components/AddHospitalForm";
@@ -47,8 +48,9 @@ import SupportTicketsAdmin from "@/components/SupportTicketsAdmin";
 import HealthHubAdmin from "@/components/HealthHubAdmin";
 import RevenueAdmin from "@/components/RevenueAdmin";
 import FinancialManagementAdmin from "@/components/FinancialManagementAdmin";
+import SalesLeadsAdmin from "@/components/SalesLeadsAdmin";
 
-type TabId = 'overview' | 'analytics' | 'login-analytics' | 'approvals' | 'bloodbank' | 'hospitals' | 'subscriptions' | 'partners' | 'blogs' | 'tickets' | 'health-hub' | 'revenue';
+type TabId = 'overview' | 'analytics' | 'login-analytics' | 'approvals' | 'bloodbank' | 'hospitals' | 'subscriptions' | 'partners' | 'blogs' | 'tickets' | 'health-hub' | 'revenue' | 'sales';
 
 type IconType = React.ComponentType<{ className?: string }>;
 
@@ -73,6 +75,7 @@ export default function AdminDashboard() {
     const [editingHospital, setEditingHospital] = useState<any | null>(null);
     const [refreshTrigger, setRefreshTrigger] = useState(0);
     const [activities, setActivities] = useState<any[]>([]);
+    const [salesUnread, setSalesUnread] = useState(0);
 
     const fetchActivities = useCallback(async () => {
         try {
@@ -80,6 +83,15 @@ export default function AdminDashboard() {
             setActivities(res.data);
         } catch (err) {
             console.error("Failed to fetch activities", err);
+        }
+    }, []);
+    // Sales leads who typed a reply the admin hasn't opened yet (sidebar badge).
+    const fetchSalesUnread = useCallback(async () => {
+        try {
+            const res = await api.get("/admin/sales/stats");
+            setSalesUnread(Number(res.data?.unreadReplies) || 0);
+        } catch {
+            // Not critical: the Sales leads page shows the same count.
         }
     }, []);
     const fetchPendingUsers = useCallback(async () => {
@@ -142,6 +154,7 @@ export default function AdminDashboard() {
                 fetchStats();
                 fetchPendingUsers();
                 fetchActivities();
+                fetchSalesUnread();
                 await initSocket();
             } catch (error) {
                 console.error("Error fetching admin data", error);
@@ -158,7 +171,7 @@ export default function AdminDashboard() {
                 socketInstance.disconnect();
             }
         };
-    }, [fetchStats, fetchPendingUsers, fetchActivities]);
+    }, [fetchStats, fetchPendingUsers, fetchActivities, fetchSalesUnread]);
 
     const formatTimeAgo = (date: string) => {
         const seconds = Math.floor((new Date().getTime() - new Date(date).getTime()) / 1000);
@@ -187,6 +200,7 @@ export default function AdminDashboard() {
 
     const selectTab = (id: TabId) => {
         setActiveTab(id);
+        if (id !== 'sales') fetchSalesUnread();
         setIsMobileMenuOpen(false);
         window.scrollTo({ top: 0 });
     };
@@ -231,6 +245,12 @@ export default function AdminDashboard() {
                 { id: 'hospitals', label: 'Hospitals', icon: Building2, description: "Hospitals and clinics registered on Pillora" },
                 { id: 'subscriptions', label: 'Subscriptions & payments', icon: CreditCard, description: "Hospital plans, renewals and payments" },
                 { id: 'partners', label: 'Partnerships', icon: Handshake, description: "Partnership requests from hospitals and NGOs" },
+            ],
+        },
+        {
+            label: "Sales",
+            items: [
+                { id: 'sales', label: 'Sales leads', icon: Megaphone, badge: salesUnread, description: "WhatsApp demo invites to doctors and clinics, and their replies" },
             ],
         },
         {
@@ -809,6 +829,10 @@ export default function AdminDashboard() {
 
                             {activeTab === 'tickets' && (
                                 <SupportTicketsAdmin />
+                            )}
+
+                            {activeTab === 'sales' && (
+                                <SalesLeadsAdmin />
                             )}
 
                             {activeTab === 'revenue' && (
